@@ -9,9 +9,10 @@ import time
 
 PS = "/sys/class/power_supply"
 TH = "/sys/class/thermal"
+GPU_BUSY = "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage"
 PATH = "/data/g8-persistent/battery.csv"
 MAX_BYTES = 32 * 1024 * 1024
-HDR = "ts,batt_status,capacity,vbat_uv,ibat_ua,usb_online,usb_volt_uv,usb_cur_ua,pd_vmax_uv,pd_imax_ua,icl_ua,chg_name,cpu_c,gpu_c,batt_c\n"
+HDR = "ts,batt_status,capacity,vbat_uv,ibat_ua,usb_online,usb_volt_uv,usb_cur_ua,pd_vmax_uv,pd_imax_ua,icl_ua,chg_name,cpu_c,gpu_c,batt_c,cpu_pct,gpu_pct\n"
 
 
 def read(path):
@@ -48,6 +49,24 @@ def batt_temp():
 
 
 
+def cpu_snapshot():
+  try:
+    with open("/proc/stat") as f:
+      parts = [int(x) for x in f.readline().split()[1:]]
+    idle = parts[3] + (parts[4] if len(parts) > 4 else 0)
+    return idle, sum(parts)
+  except (OSError, ValueError):
+    return None
+
+
+def gpu_busy():
+  try:
+    return int(open(GPU_BUSY).read().strip().rstrip("%"))
+  except (OSError, ValueError):
+    return ""
+
+
+
 def rotate():
     try:
         if os.path.getsize(PATH) > MAX_BYTES:
@@ -58,6 +77,7 @@ def rotate():
 
 def main():
     new = not os.path.exists(PATH)
+    prev_cpu = cpu_snapshot()
     rotate()
     with open(PATH, "a") as f:
         if new:
@@ -76,10 +96,19 @@ def main():
             pdi = read(u + "/pd_current_max")
             icl = read(b + "/input_current_limit")
             name = read(b + "/charger_name")
+            cur_cpu = cpu_snapshot()
+            if prev_cpu and cur_cpu:
+              di = cur_cpu[0] - prev_cpu[0]
+              dt = cur_cpu[1] - prev_cpu[1]
+              cpu_pct = round(100.0 * (dt - di) / dt) if dt > 0 else ""
+            else:
+              cpu_pct = ""
+            prev_cpu = cur_cpu
+            gpu_pct = gpu_busy()
             cpu_t = max_zone("cpu-", "-usr")
             gpu_t = max_zone("gpuss-", "usr")
             bat_t = batt_temp()
-            f.write(f"{time.time():.0f},{chg},{cap},{vbat},{ibat},{uon},{uv},{uc},{pdv},{pdi},{icl},{name},{cpu_t},{gpu_t},{bat_t}\n")
+            f.write(f"{time.time():.0f},{chg},{cap},{vbat},{ibat},{uon},{uv},{uc},{pdv},{pdi},{icl},{name},{cpu_t},{gpu_t},{bat_t},{cpu_pct},{gpu_pct}\n")
             f.flush()
             rotate()
             time.sleep(1.0)
