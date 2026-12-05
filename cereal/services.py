@@ -64,8 +64,8 @@ _services: dict[str, tuple] = {
   "roadCameraState": (True, 20., 20),
   "driverCameraState": (True, 20., 20),
   "driverEncodeIdx": (False, 20., 1),
-  "driverStateV2": (True, 20., 10),
-  "driverMonitoringState": (True, 20., 10),
+  "driverStateV2": (True, 13., 10),  # G8_DMS_RATE: tinygrad dm model is ~13.4 fps on this SoC; 20 Hz band [16,24] would soft-disable engagement forever
+  "driverMonitoringState": (True, 13., 10),  # G8_DMS_RATE: tinygrad dm model is ~13.4 fps on this SoC; 20 Hz band [16,24] would soft-disable engagement forever
   "wideRoadEncodeIdx": (False, 20., 1),
   "wideRoadCameraState": (True, 20., 20),
   "drivingModelData": (True, 20., 10),
