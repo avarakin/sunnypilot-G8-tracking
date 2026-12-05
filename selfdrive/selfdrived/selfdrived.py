@@ -93,6 +93,7 @@ class SelfdriveD(CruiseHelper):
     self.car_state_sock = messaging.sub_sock('carState', timeout=20)
 
     ignore = self.sensor_packets + self.gps_packets + ['alertDebug', 'lateralManeuverPlan'] + ['modelDataV2SP']
+    ignore += ['wideRoadCameraState']  # G8_WIDE_CAM_IGNORE: no wide-road camera on this phone; watchdog must skip it
     if SIMULATION:
       ignore += ['driverCameraState', 'managerState']
     if REPLAY:
