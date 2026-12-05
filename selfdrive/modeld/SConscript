@@ -89,6 +89,12 @@ frame_skip = ModelConstants.MODEL_RUN_FREQ // ModelConstants.MODEL_CONTEXT_FREQ
 
 for usbgpu in [False, True] if USBGPU else [False]:
   target_pkl_path = File(modeld_pkl_path(usbgpu)).abspath
+  # G8_MODEL_PKL_SKIP: the G8 uses a hand-compiled driving pkl for the 2016x1136
+  # camera config; recompiling from stock ONNX would clobber it (and chunk_file
+  # would then delete the monolithic). Skip the compile target if an artifact exists.
+  if os.path.isfile(target_pkl_path) or os.path.isfile(target_pkl_path + ".chunkmanifest"):
+    print(f"[G8] prebuilt model pkl found, skipping modeld compile: {target_pkl_path}")
+    continue
   file_prefix, cmd_flags = ('big_', usbgpu_tg_flags) if usbgpu else ('', tg_flags)
   driving_onnx_deps = [p for m in [f'{file_prefix}driving_vision', f'{file_prefix}driving_on_policy']
                        for p in get_existing_chunks(File(f"models/{m}.onnx").abspath)]
