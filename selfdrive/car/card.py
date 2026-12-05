@@ -149,7 +149,14 @@ class Car:
 
       secoc_key = self.params.get("SecOCKey")
       if secoc_key is not None:
-        saved_secoc_key = bytes.fromhex(secoc_key.strip())
+        # bytes.fromhex raises on an odd length or a non-hex character, which would take
+        # card.py down (and with it all driving) over one mistyped key. The length check
+        # below already handles a well-formed key of the wrong size, so only the parse
+        # needs guarding.
+        try:
+          saved_secoc_key = bytes.fromhex(secoc_key.strip())
+        except ValueError:
+          saved_secoc_key = b""
         if len(saved_secoc_key) == 16:
           self.CP.secOcKeyAvailable = True
           self.CI.CS.secoc_key = saved_secoc_key
