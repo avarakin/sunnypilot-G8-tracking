@@ -110,8 +110,7 @@ procs = [
   DaemonProcess("manage_athenad", "system.athena.manage_athenad", "AthenadPid"),
 
   NativeProcess("loggerd", "system/loggerd", ["./loggerd"], logging),
-  # G8_NO_ENCODER: venus subsystem never piloted on AGNOS (encoder /dev/video node absent); encoderd crash-loops -> PROCKILL popup.
-  NativeProcess("encoderd", "system/loggerd", ["./encoderd"], only_onroad, enabled=False),
+  NativeProcess("encoderd", "system/loggerd", ["./encoderd"], only_onroad),
   NativeProcess("stream_encoderd", "system/loggerd", ["./encoderd", "--stream"], notcar, enabled=False),
   PythonProcess("logmessaged", "system.logmessaged", always_run),
 
