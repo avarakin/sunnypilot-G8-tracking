@@ -27,6 +27,8 @@ class HomeLayoutState(IntEnum):
   ALERTS = 2
 
 
+from openpilot.selfdrive.ui.onroad.battery_status import BatteryWidget  # G8_BATTERY_WIDGET
+
 class HomeLayout(Widget):
   def __init__(self):
     super().__init__()
@@ -34,6 +36,7 @@ class HomeLayout(Widget):
 
     self.update_alert = UpdateAlert()
     self.offroad_alert = OffroadAlert()
+    self._battery = BatteryWidget(right_offset=40, top_offset=40)  # G8_BATTERY_WIDGET
 
     self._layout_widgets = {HomeLayoutState.UPDATE: self.update_alert, HomeLayoutState.ALERTS: self.offroad_alert}
 
@@ -103,6 +106,8 @@ class HomeLayout(Widget):
       self._render_update_view()
     elif self.current_state == HomeLayoutState.ALERTS:
       self._render_alerts_view()
+
+    self._battery.render(rect)  # G8_BATTERY_WIDGET
 
   def _update_state(self):
     self.header_rect = rl.Rectangle(

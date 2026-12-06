@@ -44,8 +44,10 @@ def _read(path: str) -> str:
 
 
 class BatteryWidget(Widget):
-  def __init__(self):
+  def __init__(self, right_offset: int | None = None, top_offset: int | None = None):
     super().__init__()
+    self._right_offset = RIGHT_OFFSET if right_offset is None else right_offset
+    self._top_offset = TOP_OFFSET if top_offset is None else top_offset
     self._font = gui_app.font(FontWeight.SEMI_BOLD)
     self._last_read = 0.0
     self._valid = False
@@ -92,12 +94,12 @@ class BatteryWidget(Widget):
       parts.append(f"car {self._car_volts:.1f} V")
     if self._charging:
       parts.append("+")
-    text = " · ".join(parts)
+    text = "  |  ".join(parts)
 
     text_size = measure_text_cached(self._font, text, TEXT_SIZE)
     pill_w = int(PAD_X + GLYPH_W + GLYPH_GAP + text_size.x + PAD_X)
-    x = rect.x + rect.width - RIGHT_OFFSET - pill_w
-    y = rect.y + TOP_OFFSET
+    x = rect.x + rect.width - self._right_offset - pill_w
+    y = rect.y + self._top_offset
 
     rl.draw_rectangle_rounded(rl.Rectangle(x, y, pill_w, PILL_H), 0.45, 12, BG)
     rl.draw_rectangle_rounded_lines_ex(rl.Rectangle(x, y, pill_w, PILL_H), 0.45, 12, 3, BORDER)
