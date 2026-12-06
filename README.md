@@ -1,74 +1,107 @@
-![](https://user-images.githubusercontent.com/47793918/233812617-beab2e71-57b9-479e-8bff-c3931347ca40.png)
+# sunnypilot-G8-tracking
 
-## 🌞 What is sunnypilot?
-[sunnypilot](https://github.com/sunnyhaibin/sunnypilot) is a fork of comma.ai's openpilot, an open source driver assistance system. sunnypilot offers the user a unique driving experience for over 300+ supported car makes and models with modified behaviors of driving assist engagements. sunnypilot complies with comma.ai's safety rules as accurately as possible.
+Experimental fork of [sunnypilot](https://github.com/sunnyhaibin/sunnypilot)
+(`staging-tici` line) carrying the delta required to run on an
+**LG G8 ThinQ (LM-G820UM1, codename alphaplus)** on AGNOS — a Qualcomm
+SM8150 Android 12 phone used as a driver-assistance computer.
 
-## 💭 Join our Community Forum
-Join the official sunnypilot community forum to stay up to date with all the latest features and be a part of shaping the future of sunnypilot!
-* https://community.sunnypilot.ai/
+This repository exists to make the G8 build **reproducible and upgradable**:
+it tracks upstream sunnypilot on one side and our phone-specific work on
+the other, so upstream can be re-merged and our changes re-applied cleanly.
 
-## Documentation
-https://docs.sunnypilot.ai/ is your one stop shop for everything from features to installation to FAQ about the sunnypilot
+> **Not affiliated with or endorsed by comma.ai, sunnypilot, or jefranc15.**
+> This is an experimental driver-assistance device. Nothing here is
+> safe or legal for public-road use without your own validation.
 
-## 🚘 Running on a dedicated device in a car
-First, check out this list of items you'll need to [get started](https://community.sunnypilot.ai/t/getting-started-using-sunnypilot-in-your-supported-car/251).
+## Credit and base
 
-## Installation
-Next, refer to the sunnypilot community forum for [installation instructions](https://community.sunnypilot.ai/t/read-before-installing-sunnypilot/254), as well as a complete list of [Recommended Branch Installations](https://community.sunnypilot.ai/t/recommended-branch-installations/235).
+The phone runs **AGNOS 18.2 for the G8**, provided by
+[jefranc15/sunnypilot-G8](https://github.com/jefranc15/sunnypilot-G8)
+(release `AGNOS-18.2-G8-R2`) — Android images, sensor bring-up (IMX363
+road / IMX520 driver), OIS centering, DNGA safety, and the LG subsystem
+glue. We intentionally build *on top of* his work and do not mirror his
+artifacts here. Our delta starts at his branch tip; `git log --oneline
+| grep -v jefranc` shows our commits.
 
-## 🎆 Pull Requests
-We welcome both pull requests and issues on GitHub. Bug fixes are encouraged.
+## What our delta adds (branch `g8-local`)
 
-Pull requests should be against the most current `master` branch.
+| Area | Files | What it does |
+|---|---|---|
+| GPS | `system/g8gpsd/`, `locationd.py`, `locationd.cc`, `process_config.py` | Modem GNSS over QMI-on-QRTR daemon (no hardware GPS); disables stock ublox gpsd; IMU remap + GPS time-offset fixes |
+| Camera | `imx363_g8*`, `camera_qcom2.cc`, `spectra.h` | Opt-in 1928×1208 road mode (`G8_ROAD_1928=1`), per-camera frame stall watchdog (auto-relaunch) |
+| Models | `modeld.py`, `SConscript` | Community pkl adapter (POP Model v2 dict interface), GPU-probe build fallback, prebuilt-pkl compile skip |
+| Manager | `cereal/services.py`, `process_config.py` | Kill models_manager at root; block micd/soundd; encoderd enabled |
+| Car | `card.py`, `selfdrived.py` | SecOC hex-parse guard; ignore wideRoadCameraState (no wide cam) |
+| UI | `battery_status.py`, `hud_renderer.py` | Onroad HUD battery widget |
+| Bench | `scripts/dummy/g8_dummy_onroad.py` | Fake-panda onroad for parked testing (fixed drop-in ordering + ownership handling) |
+| OS layer | `system/g8-os/` | Our systemd units, drop-ins, persistent helpers + idempotent installer (see its README) |
 
-## 📊 User Data
+## Building the system from scratch
 
-By default, sunnypilot uploads the driving data to comma servers. You can also access your data through [comma connect](https://connect.comma.ai/).
+Hardware: LM-G820UM1 (unlocked bootloader), Black Panda + USB-C data
+path (a USB hub is convenient), WiFi or USB ethernet.
 
-sunnypilot is open source software. The user is free to disable data collection if they wish to do so.
+1. **Flash AGNOS-G8.** Download jefranc15's `AGNOS-18.2-G8-R2` release
+   images and follow his flashing instructions in his repo. Verify the
+   phone boots and reaches the login shell (adb/ssh per his docs). We add
+   nothing to and modify nothing inside his images.
+2. **Install the OS customization layer.** Clone this repo's branch and run
+   the installer (units, openpilot drop-ins, helper scripts, audio mask):
+   ```sh
+   git clone -b g8-local https://github.com/avarakin/sunnypilot-G8-tracking.git /data/openpilot
+   cd /data/openpilot && sudo python3 system/g8-os/install.py
+   ```
+3. **Manual system setup** (deliberately not automated — contains
+   site-specific credentials):
+   - timezone: `timedatectl set-timezone <region/city>`
+   - WiFi: `nmcli device wifi connect <SSID> password <pass>`
+     (do **not** use `nmcli connection add` — it has aborted NM here)
+   - ssh authorized_keys for user `comma` + passwordless sudo
+   - git push (optional): `ssh-keygen -t ed25519 -f /data/g8-persistent/g8-phone-deploy`,
+     register the public half as a repo Deploy Key, then
+     `git config core.sshCommand "ssh -i /data/g8-persistent/g8-phone-deploy -o UserKnownHostsFile=/data/g8-persistent/known_hosts"`
+   - firmware staging for venus/encoder + audio DSP:
+     populate `/data/g8-firmware-merged-static/` and point
+     `firmware_class.path` at it (drop-ins `46/47-g8-icp*` do the wiring;
+     the binaries come from your own backups — they are not in this repo)
+4. **Driving model.** Never download models via the sunnypilot Models UI
+   on this device (stock bundles don't fit this fork's tinygrad build).
+   Deploy a community pkl manually:
+   - fetch POP Model v2 from the community model catalog
+     (sunnypilot model docs page → GitLab artifacts; large files are
+     chunked — reassemble and verify the sha256 against the manifest)
+   - place it at `selfdrive/modeld/models/driving_tinygrad.pkl`
+   - enable the matching sensor mode: keep drop-in `road-1928.conf`
+     (`G8_ROAD_1928=1`) — the IMX363 1928×1208@20 mode exists in this
+     tree for exactly this purpose
+   - the `G8_COMMUNITY_PKL_V1` adapter in `modeld.py` handles the
+     community dict-pkl interface automatically
+   - expected cost (bench, this hardware): 20.0 fps, 0 dropped frames,
+     ~22 ms median model time, ~60 % GPU
+5. **Params:** `DisablePowerDown=1`, keep params files `comma:comma 600`
+   (a root-owned param crashes the manager at bootlog — see commit
+   history around AlphaLongitudinalEnabled).
+6. **Rebuild & first drive.** `sudo systemctl restart g8-openpilot`;
+   parked validation with `scripts/dummy/g8_dummy_onroad.py` (then stop
+   it!); first real drive expect 1.5–2 h for steering self-learning +
+   calibration convergence.
 
-sunnypilot logs the road-facing camera, CAN, GPS, IMU, magnetometer, thermal sensors, crashes, and operating system logs.
-The driver-facing camera and microphone are only logged if you explicitly opt-in in settings.
+## Verifying a bench run without a car
 
-By using this software, you understand that use of this software or its related services will generate certain types of user data, which may be logged and stored at the sole discretion of comma. By accepting this agreement, you grant an irrevocable, perpetual, worldwide right to comma for the use of this data.
+```sh
+sudo python3 scripts/dummy/g8_dummy_onroad.py start
+# modeld blocks at params.get("CarParams", block=True) until card has a
+# fingerprint — with CarParams persisted from any past real drive, the
+# full stack (camerad+modeld+dmon) runs. `pip install py-spy` +
+# `py-spy dump --pid` tells blocked from crashed instantly.
+sudo python3 scripts/dummy/g8_dummy_onroad.py stop   # ALWAYS clean up
+```
 
-## Licensing
+## Repository conventions
 
-sunnypilot is released under the [MIT License](LICENSE). This repository includes original work as well as significant portions of code derived from [openpilot by comma.ai](https://github.com/commaai/openpilot), which is also released under the MIT license with additional disclaimers.
-
-The original openpilot license notice, including comma.ai’s indemnification and alpha software disclaimer, is reproduced below as required:
-
-> openpilot is released under the MIT license. Some parts of the software are released under other licenses as specified.
->
-> Any user of this software shall indemnify and hold harmless Comma.ai, Inc. and its directors, officers, employees, agents, stockholders, affiliates, subcontractors and customers from and against all allegations, claims, actions, suits, demands, damages, liabilities, obligations, losses, settlements, judgments, costs and expenses (including without limitation attorneys’ fees and costs) which arise out of, relate to or result from any use of this software by user.
->
-> **THIS IS ALPHA QUALITY SOFTWARE FOR RESEARCH PURPOSES ONLY. THIS IS NOT A PRODUCT.
-> YOU ARE RESPONSIBLE FOR COMPLYING WITH LOCAL LAWS AND REGULATIONS.
-> NO WARRANTY EXPRESSED OR IMPLIED.**
-
-For full license terms, please see the [`LICENSE`](LICENSE) file.
-
-## 💰 Support sunnypilot
-If you find any of the features useful, consider becoming a [sponsor on GitHub](https://github.com/sponsors/sunnyhaibin) to support future feature development and improvements.
-
-
-By becoming a sponsor, you will gain access to exclusive content, early access to new features, and the opportunity to directly influence the project's development.
-
-
-<h3>GitHub Sponsor</h3>
-
-<a href="https://github.com/sponsors/sunnyhaibin">
-  <img src="https://user-images.githubusercontent.com/47793918/244135584-9800acbd-69fd-4b2b-bec9-e5fa2d85c817.png" alt="Become a Sponsor" width="300" style="max-width: 100%; height: auto;">
-</a>
-<br>
-
-<h3>PayPal</h3>
-
-<a href="https://paypal.me/sunnyhaibin0850" target="_blank">
-<img src="https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif" alt="PayPal this" title="PayPal - The safer, easier way to pay online!" border="0" />
-</a>
-<br></br>
-
-Your continuous love and support are greatly appreciated! Enjoy 🥰
-
-<span>-</span> Jason, Founder of sunnypilot
+- Branch `g8-local` = production. Upstream merges land on a separate
+  branch first; we do not merge upstream into `g8-local` blind.
+- `/data/local/tmp` is wiped on reboot — anything persistent belongs in
+  `/data/g8-persistent/` (or tracked under `system/g8-os/helpers/`).
+- Large binaries (images, pkls, firmwares, route logs) are intentionally
+  excluded everywhere.
