@@ -13,6 +13,8 @@ Usage:
 
 from __future__ import annotations
 
+import os
+
 import argparse
 import shutil
 import subprocess
@@ -97,6 +99,7 @@ def restore_alpha_state(p) -> None:
     p.remove("AlphaLongitudinalEnabled")
   elif previous == "1":
     p.put_bool("AlphaLongitudinalEnabled", True, block=True)
+    os.system("chown comma:comma /data/params/d/AlphaLongitudinalEnabled 2>/dev/null || true")
   elif previous == "0":
     p.put_bool("AlphaLongitudinalEnabled", False, block=True)
   else:
