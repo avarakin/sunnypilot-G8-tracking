@@ -1,0 +1,13 @@
+[Unit]
+Description=LG G8 bootstrap system clock from HTTPS
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/data/g8-persistent/g8-time-sync.sh
+RemainAfterExit=yes
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

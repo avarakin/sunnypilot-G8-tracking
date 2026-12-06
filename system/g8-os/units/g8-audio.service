@@ -1,0 +1,17 @@
+[Unit]
+Description=LG G8 internal speaker bring-up (ADSP boot, ALSA nodes, SEC_MI2S route)
+Documentation=file:///data/g8-persistent/g8-audio-up.sh
+Wants=g8-init.service
+After=g8-init.service local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Waiting for the deferred-probe sound card can take minutes; do not time out.
+TimeoutStartSec=600
+ExecStart=/data/g8-persistent/g8-audio-up.sh
+StandardOutput=append:/data/g8-audio.log
+StandardError=append:/data/g8-audio.log
+
+[Install]
+WantedBy=multi-user.target

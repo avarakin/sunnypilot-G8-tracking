@@ -1,0 +1,2 @@
+[Service]
+Environment="BLOCK=micd,dmonitoringmodeld,soundd"

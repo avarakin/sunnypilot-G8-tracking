@@ -1,0 +1,11 @@
+[Unit]
+Description=G8 persistent kernel log capture (/dev/kmsg -> kmsg.log)
+After=local-fs.target
+
+[Service]
+ExecStart=/bin/sh /data/g8-persistent/g8-kmsg-log.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
