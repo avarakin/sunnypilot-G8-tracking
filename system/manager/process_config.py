@@ -31,6 +31,13 @@ def logging(started: bool, params: Params, CP: car.CarParams) -> bool:
 def ublox_available() -> bool:
   return os.path.exists('/dev/ttyHS0') and not os.path.exists('/persist/comma/use-quectel-gps')
 
+def g8_gps() -> bool:
+  # LG G8: Qualcomm modem GNSS over QMI LOC; no ublox and no Quectel AT port.
+  return os.path.isdir('/opt/lg-android/vendor')
+
+def g8gps(started: bool, params: Params, CP: car.CarParams) -> bool:
+  return started and g8_gps()
+
 def ublox(started: bool, params: Params, CP: car.CarParams) -> bool:
   use_ublox = ublox_available()
   if use_ublox != params.get_bool("UbloxAvailable"):
@@ -53,7 +60,7 @@ def not_long_maneuver(started: bool, params: Params, CP: car.CarParams) -> bool:
   return started and not params.get_bool("LongitudinalManeuverMode")
 
 def qcomgps(started: bool, params: Params, CP: car.CarParams) -> bool:
-  return started and not ublox_available()
+  return started and not ublox_available() and not g8_gps()
 
 def always_run(started: bool, params: Params, CP: car.CarParams) -> bool:
   return True
@@ -137,6 +144,7 @@ procs = [
   PythonProcess("card", "selfdrive.car.card", only_onroad),
   PythonProcess("deleter", "system.loggerd.deleter", always_run),
   PythonProcess("dmonitoringd", "selfdrive.monitoring.dmonitoringd", driverview, enabled=(WEBCAM or not PC)),
+  PythonProcess("g8gpsd", "system.g8gpsd.g8gpsd", g8gps),
   PythonProcess("qcomgpsd", "system.qcomgpsd.qcomgpsd", qcomgps, enabled=TICI),
   PythonProcess("pandad", "selfdrive.pandad.pandad", always_run),
   PythonProcess("paramsd", "selfdrive.locationd.paramsd", only_onroad),

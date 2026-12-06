@@ -31,6 +31,10 @@ const double YAWRATE_CROSS_ERR_CHECK_FACTOR = 30;
 // They should be replaced with synced time from a real clock
 const double GPS_QUECTEL_SENSOR_TIME_OFFSET = 0.630; // s
 const double GPS_UBLOX_SENSOR_TIME_OFFSET = 0.095; // s
+// G8_QMI_GPS_OFFSET_PATCH_v1: integrated QMI modem fix has no NMEA sensor lag. 0.0 keeps the
+// full 2 s gpsOK window at 1 Hz and timestamps the obs at logMonoTime.
+const double GPS_QMI_SENSOR_TIME_OFFSET = 0.0; // s
+extern "C" __attribute__((used)) const char g8_qmi_gps_offset_patch[] = "G8_QMI_GPS_OFFSET_PATCH_v1";
 const float  GPS_POS_STD_THRESHOLD = 50.0;
 const float  GPS_VEL_STD_THRESHOLD = 5.0;
 const float  GPS_POS_ERROR_RESET_THRESHOLD = 300.0;
@@ -595,7 +599,7 @@ void Localizer::handle_msg(const cereal::Event::Reader& log) {
   } else if (log.isGyroscope()) {
     this->handle_sensor(t, log.getGyroscope());
   } else if (log.isGpsLocation()) {
-    this->handle_gps(t, log.getGpsLocation(), GPS_QUECTEL_SENSOR_TIME_OFFSET);
+    this->handle_gps(t, log.getGpsLocation(), GPS_QMI_SENSOR_TIME_OFFSET);
   } else if (log.isGpsLocationExternal()) {
     this->handle_gps(t, log.getGpsLocationExternal(), GPS_UBLOX_SENSOR_TIME_OFFSET);
   //} else if (log.isGnssMeasurements()) {

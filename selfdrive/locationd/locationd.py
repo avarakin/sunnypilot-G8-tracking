@@ -32,6 +32,12 @@ CAM_ODO_POSE_DELAY = 0.1 # dependent on the vision model context frames and temp
 CAM_ODO_ROT_STD_MULT = 10
 CAM_ODO_TRANS_STD_MULT = 4
 
+# LG G8 (alphaplus): the G8 SSC sensord publishes accelerometer/gyroscope already
+# remapped into the openpilot device frame. Stock locationd remaps again below,
+# which is an involution, so it ends up on the raw SSC frame (gravity on +X).
+# Skip the second remap on this device only.
+G8_IMU_ALREADY_OPENPILOT = os.path.isdir("/opt/lg-android/vendor")
+
 
 def calculate_invalid_input_decay(invalid_limit, recovery_time, frequency):
   return (1 - 1 / (2 * invalid_limit)) ** (1 / (recovery_time * frequency))
@@ -109,7 +115,7 @@ class LocationEstimator:
         return HandleLogResult.SENSOR_SOURCE_INVALID
 
       v = msg.acceleration.v
-      meas = np.array([-v[2], -v[1], -v[0]])
+      meas = np.array(v) if G8_IMU_ALREADY_OPENPILOT else np.array([-v[2], -v[1], -v[0]])
       if np.linalg.norm(meas) >= ACCEL_SANITY_CHECK:
         return HandleLogResult.INPUT_INVALID
 
@@ -129,7 +135,7 @@ class LocationEstimator:
         return HandleLogResult.SENSOR_SOURCE_INVALID
 
       v = msg.gyroUncalibrated.v
-      meas = np.array([-v[2], -v[1], -v[0]])
+      meas = np.array(v) if G8_IMU_ALREADY_OPENPILOT else np.array([-v[2], -v[1], -v[0]])
 
       gyro_bias = self.kf.x[States.GYRO_BIAS]
       gyro_camodo_yawrate_err = np.abs((meas[2] - gyro_bias[2]) - self.camodo_yawrate_distribution[0])
