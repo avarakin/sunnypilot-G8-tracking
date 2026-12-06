@@ -89,7 +89,8 @@ class ModelState(ModelStateBase):
     self.vision_input_names = list(self.vision_input_shapes.keys())
     self.vision_output_slices = vision_metadata['output_slices']
 
-    policy_metadata = jits['metadata']['on_policy']
+    # G8_COMMUNITY_PKL_V1: community bundles use 'policy' instead of 'on_policy'
+    policy_metadata = jits['metadata'].get('on_policy') or jits['metadata']['policy']
     self.policy_input_shapes = policy_metadata['input_shapes']
     self.policy_output_slices = policy_metadata['output_slices']
 
@@ -101,8 +102,16 @@ class ModelState(ModelStateBase):
     self._blob_cache: dict[int, Tensor] = {}
     self.parser = Parser()
     self.frame_buf_params = {k: get_nv12_info(cam_w, cam_h) for k in ('img', 'big_img')}
-    self.run_policy = jits['run_policy']
-    self.warp_enqueue = jits[(cam_w,cam_h)]
+    # G8_COMMUNITY_PKL_V1: community pkl entries are {warp_enqueue, run_policy}
+    # dicts whose run_policy jit consumes raw frames + queues directly.
+    entry = jits[(cam_w,cam_h)]
+    self.g8_community_chain = isinstance(entry, dict)
+    if self.g8_community_chain:
+      self.run_policy = entry['run_policy']
+      self.warp_enqueue = None
+    else:
+      self.run_policy = jits['run_policy']
+      self.warp_enqueue = entry
 
   def slice_outputs(self, model_outputs: np.ndarray, output_slices: dict[str, slice]) -> dict[str, np.ndarray]:
     parsed_model_outputs = {k: model_outputs[np.newaxis, v] for k,v in output_slices.items()}
@@ -128,14 +137,24 @@ class ModelState(ModelStateBase):
     self.npy['tfm'][:,:] = transforms['img'][:,:]
     self.npy['big_tfm'][:,:] = transforms['big_img'][:,:]
 
-    img, big_img = self.warp_enqueue(**{k: self.input_queues[k] for k in WARP_INPUTS}, frame=self.full_frames['img'], big_frame=self.full_frames['big_img'])
+    if self.g8_community_chain:
+      iq = self.input_queues
+      if prepare_only:
+        return None
+      vision_output, on_policy_output = self.run_policy(
+        img_q=iq['img_q'], big_img_q=iq['big_img_q'], tfm=iq['tfm'], big_tfm=iq['big_tfm'],
+        feat_q=iq['feat_q'], desire_q=iq['desire_q'], desire=iq['desire'],
+        traffic_convention=iq['traffic_convention'],
+        frame=self.full_frames['img'], big_frame=self.full_frames['big_img'])
+    else:
+      img, big_img = self.warp_enqueue(**{k: self.input_queues[k] for k in WARP_INPUTS}, frame=self.full_frames['img'], big_frame=self.full_frames['big_img'])
 
-    if prepare_only:
-      return None
+      if prepare_only:
+        return None
 
-    vision_output, on_policy_output = self.run_policy(
-      **{k: self.input_queues[k] for k in POLICY_INPUTS}, img=img, big_img=big_img
-    )
+      vision_output, on_policy_output = self.run_policy(
+        **{k: self.input_queues[k] for k in POLICY_INPUTS}, img=img, big_img=big_img
+      )
 
     vision_output = vision_output.numpy().flatten()
     on_policy_output = on_policy_output.numpy().flatten()

@@ -22,7 +22,7 @@ from pathlib import Path
 
 OP = Path("/data/openpilot")
 PUB = Path("/data/local/tmp/g8_dummy_honda_e_publishers_v3.py")
-DROPIN = Path("/run/systemd/system/g8-openpilot.service.d/90-dummy-honda-e.conf")
+DROPIN = Path("/run/systemd/system/g8-openpilot.service.d/zz-dummy-honda-e.conf")
 STATE_DIR = Path("/run/g8-dummy-onroad")
 ALPHA_PREV = STATE_DIR / "alpha_long_prev"
 CURRENT_UNIT = "g8-dummy-onroad.service"
@@ -36,6 +36,7 @@ RUN_PATH = "/usr/local/venv/bin:/usr/local/bin:/usr/bin:/bin"
 
 DROPIN_TEXT = """[Service]
 Environment=NOBOARD=1
+Environment=BLOCK=pandad
 Environment=FINGERPRINT=HONDA_E
 Environment=SKIP_FW_QUERY=1
 Environment=G8_DUMMY_ALLOW_ONROAD=1
