@@ -684,6 +684,10 @@ void camerad_thread() {
 
   int g8_sof_poll_timeouts = 0;
 
+  // G8: production per-camera stall watchdog bookkeeping.
+  for (auto &cam : cams) cam->camera.g8_last_frame_evt_ms = millis_since_boot();
+  const uint64_t g8_cam_stall_timeout_ms = 4000;
+
   // poll events
   LOG("-- Dequeueing Video events");
   while (!do_exit) {
@@ -705,6 +709,24 @@ void camerad_thread() {
         return;
       }
       continue;
+    }
+
+    // G8: if an enabled camera stops producing frame events entirely, its
+    // sensor/CSID/IFE path has locked up; userspace cannot recover it in
+    // place, so exit and let manager relaunch camerad (full re-init).
+    if (!do_exit) {
+      uint64_t g8_now = millis_since_boot();
+      for (auto &cam : cams) {
+        if (!cam->camera.enabled) continue;
+        uint64_t quiet_ms = g8_now - cam->camera.g8_last_frame_evt_ms;
+        if (quiet_ms > g8_cam_stall_timeout_ms) {
+          fprintf(stderr, "G8_CAM_STALL sensor=%d no frame events for %llu ms -> exiting for restart\n",
+                  cam->camera.cc.camera_num, (unsigned long long)quiet_ms);
+          fflush(stderr);
+          do_exit = true;
+          break;
+        }
+      }
     }
 
     if (!(fds[0].revents & POLLPRI)) continue;
@@ -737,6 +759,7 @@ void camerad_thread() {
 
         for (auto &cam : cams) {
           if (event_data->session_hdl == cam->camera.session_handle) {
+            cam->camera.g8_last_frame_evt_ms = millis_since_boot();
             bool publish_frame = cam->camera.handle_camera_event(event_data);
 
             if (getenv("G8_CAMERA_FIRST_IFE") != nullptr && cam->camera.g8_first_ife_complete) {

@@ -170,6 +170,7 @@ public:
   bool enabled = true;
   bool sensor_started = false;
   bool g8_first_ife_complete = false;
+  uint64_t g8_last_frame_evt_ms = 0;
   CameraConfig cc;
   std::unique_ptr<const SensorInfo> sensor;
 
