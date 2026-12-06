@@ -77,8 +77,8 @@ void CameraState::init(VisionIpcServer *v) {
   // believing the sensor started at openpilot's generic 5-line default.
   if (getenv("G8_AGNOS") != nullptr &&
       camera.cc.stream_type == VISION_STREAM_ROAD &&
-      camera.sensor->frame_width == 2016 &&
-      camera.sensor->frame_height == 1136) {
+      ((camera.sensor->frame_width == 2016 && camera.sensor->frame_height == 1136) ||
+       (camera.sensor->frame_width == 1928 && camera.sensor->frame_height == 1208))) {
     exposure_time = camera.sensor->exposure_time_max;
     fprintf(stderr,
             "G8_IMX363_AE_SEED_V1 exposure=%d gain_idx=%d gain=%.3f\n",
@@ -249,8 +249,8 @@ void CameraState::set_camera_exposure(float grey_frac) {
   const bool g8_imx363_auto_ae =
       getenv("G8_AGNOS") != nullptr &&
       camera.cc.stream_type == VISION_STREAM_ROAD &&
-      camera.sensor->frame_width == 2016 &&
-      camera.sensor->frame_height == 1136;
+      ((camera.sensor->frame_width == 2016 && camera.sensor->frame_height == 1136) ||
+       (camera.sensor->frame_width == 1928 && camera.sensor->frame_height == 1208));
 
   // G8_IMX351_WIDE_AE_V1
   // Same controller as MAIN; only sensor limits/register conversion differ.

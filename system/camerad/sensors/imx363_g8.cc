@@ -2,6 +2,7 @@
 #include <cmath>
 #include <iterator>
 #include <cstdio>
+#include <cstdlib>
 
 #include "system/camerad/sensors/sensor.h"
 #include "system/camerad/sensors/imx363_g8_registers.h"
@@ -25,6 +26,9 @@ IMX363G8::IMX363G8() {
   out_scale = 1;
   frame_width = 2016;
   frame_height = 1136;
+  // G8_ROAD_1928X1208_V1: opt-in comma-compatible road mode.
+  static const bool road_1928 = getenv("G8_ROAD_1928") != nullptr;
+  if (road_1928) { frame_width = 1928; frame_height = 1208; }
   frame_stride = frame_width * 10 / 8;
   extra_height = 0;
   frame_offset = 0;
@@ -39,9 +43,15 @@ IMX363G8::IMX363G8() {
 
   init_reg_array.assign(std::begin(init_array_imx363_g8),
                         std::end(init_array_imx363_g8));
-  init_reg_array.insert(init_reg_array.end(),
-                        std::begin(mode_2016x1136_30_imx363_g8),
-                        std::end(mode_2016x1136_30_imx363_g8));
+  if (road_1928) {
+    init_reg_array.insert(init_reg_array.end(),
+                          std::begin(mode_1928x1208_20_imx363_g8),
+                          std::end(mode_1928x1208_20_imx363_g8));
+  } else {
+    init_reg_array.insert(init_reg_array.end(),
+                          std::begin(mode_2016x1136_30_imx363_g8),
+                          std::end(mode_2016x1136_30_imx363_g8));
+  }
 
   probe_reg_addr = 0x0016;
   probe_expected_data = 0x0363;
