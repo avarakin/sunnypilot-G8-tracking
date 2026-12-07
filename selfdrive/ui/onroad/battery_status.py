@@ -5,6 +5,7 @@
 # Shows phone pack voltage + percentage + charge state from sysfs, and the car
 # battery voltage from pandaStates when a plausible reading is present (the G8
 # panda battery sense currently reads 0, so it is usually hidden).
+import os
 import time
 
 import pyray as rl
@@ -15,6 +16,7 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
 
 PS = "/sys/class/power_supply"
+TH = "/sys/class/thermal"
 BATTERY = PS + "/battery"
 PLUG_DIRS = ("usb", "pc_port", "dc")
 
@@ -56,12 +58,49 @@ class BatteryWidget(Widget):
     self._volts = 0.0
     self._charging = False
     self._car_volts = None
+    self._cpu_c = None
+    self._gpu_c = None
+    self._zones = self._find_zones()
+
+  @staticmethod
+  def _find_zones() -> tuple[list[str], list[str]]:
+    cpu, gpu = [], []
+    try:
+      for d in os.listdir(TH):
+        try:
+          with open(os.path.join(TH, d, "type")) as f:
+            t = f.read().strip()
+        except OSError:
+          continue
+        if t.startswith("cpu-") and t.endswith("-usr"):
+          cpu.append(os.path.join(TH, d, "temp"))
+        elif t.startswith("gpuss-") and t.endswith("usr"):
+          gpu.append(os.path.join(TH, d, "temp"))
+    except OSError:
+      pass
+    return cpu, gpu
+
+  def _read_temps(self) -> None:
+    for kind, paths in (("cpu", self._zones[0]), ("gpu", self._zones[1])):
+      vals = []
+      for p in paths:
+        try:
+          with open(p) as f:
+            vals.append(int(f.read().strip()) // 1000)
+        except (OSError, ValueError):
+          pass
+      if kind == "cpu":
+        self._cpu_c = max(vals) if vals else None
+      else:
+        self._gpu_c = max(vals) if vals else None
 
   def _update_state(self) -> None:
     now = time.monotonic()
     if now - self._last_read < 1.0:
       return
     self._last_read = now
+
+    self._read_temps()
 
     try:
       self._percent = int(_read(BATTERY + "/capacity"))
@@ -95,6 +134,8 @@ class BatteryWidget(Widget):
       parts.append(f"car {self._car_volts:.1f} V")
     if self._charging:
       parts.append("+")
+    if self._cpu_c is not None and self._gpu_c is not None:
+      parts.append(f"cpu {self._cpu_c} gpu {self._gpu_c}")
     text = "  |  ".join(parts)
 
     text_size = measure_text_cached(self._font, text, TEXT_SIZE)
