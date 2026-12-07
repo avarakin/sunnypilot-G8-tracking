@@ -36,7 +36,7 @@ class HomeLayout(Widget):
 
     self.update_alert = UpdateAlert()
     self.offroad_alert = OffroadAlert()
-    self._battery = BatteryWidget(right_offset=40, top_offset=40)  # G8_BATTERY_WIDGET
+    self._battery = BatteryWidget(align="center", top_offset=40)  # G8_BATTERY_WIDGET
 
     self._layout_widgets = {HomeLayoutState.UPDATE: self.update_alert, HomeLayoutState.ALERTS: self.offroad_alert}
 

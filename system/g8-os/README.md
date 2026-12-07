@@ -6,6 +6,7 @@ elsewhere in this repo). Install: `sudo python3 system/g8-os/install.py`.
 ## units/
 - `g8-time-sync.service` — clock sync (systemd-timesyncd is broken by AGNOS mount ns; unit runs `/data/g8-persistent/g8-time-sync.sh`).
 - `g8-kmsg-log.service` — persistent kernel log to `/data/g8-persistent/kmsg.log` (32 MB rotation; `dmesg` is broken, read `/dev/kmsg`).
+- `g8-battlog.service` — battery flight recorder: 1 Hz sysfs sampler to `/data/g8-persistent/battery.csv` (32 MB rotation), columns incl. pd_voltage_max/pd_current_max — used to prove the 5 V/1 A hub ceiling.
 - `g8-audio.service` — ORIGINAL unit kept as backup; installer MASKS it (null-symlink). ADSP audio never boots; unmasked it cost 4m30s of boot time. Undo: `rm /etc/systemd/system/g8-audio.service; cp units/g8-audio.service /etc/systemd/system/; systemctl daemon-reload`.
 
 ## dropins/ (for g8-openpilot.service.d)

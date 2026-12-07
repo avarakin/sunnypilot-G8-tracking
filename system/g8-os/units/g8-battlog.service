@@ -1,0 +1,12 @@
+[Unit]
+Description=G8 battery flight recorder (battery.csv)
+After=local-fs.target
+
+[Service]
+ExecStart=/usr/local/venv/bin/python3 /data/g8-persistent/g8-battlog.py
+Restart=always
+RestartSec=2
+Nice=19
+
+[Install]
+WantedBy=multi-user.target

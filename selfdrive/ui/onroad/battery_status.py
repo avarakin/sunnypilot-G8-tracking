@@ -44,10 +44,11 @@ def _read(path: str) -> str:
 
 
 class BatteryWidget(Widget):
-  def __init__(self, right_offset: int | None = None, top_offset: int | None = None):
+  def __init__(self, right_offset: int | None = None, top_offset: int | None = None, align: str = "right"):
     super().__init__()
     self._right_offset = RIGHT_OFFSET if right_offset is None else right_offset
     self._top_offset = TOP_OFFSET if top_offset is None else top_offset
+    self._align = align
     self._font = gui_app.font(FontWeight.SEMI_BOLD)
     self._last_read = 0.0
     self._valid = False
@@ -98,7 +99,10 @@ class BatteryWidget(Widget):
 
     text_size = measure_text_cached(self._font, text, TEXT_SIZE)
     pill_w = int(PAD_X + GLYPH_W + GLYPH_GAP + text_size.x + PAD_X)
-    x = rect.x + rect.width - self._right_offset - pill_w
+    if self._align == "center":
+      x = rect.x + (rect.width - pill_w) / 2
+    else:
+      x = rect.x + rect.width - self._right_offset - pill_w
     y = rect.y + self._top_offset
 
     rl.draw_rectangle_rounded(rl.Rectangle(x, y, pill_w, PILL_H), 0.45, 12, BG)
