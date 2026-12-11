@@ -30,6 +30,10 @@ LOC_NODE = os.getenv("G8_QMI_LOC_NODE", "0")
 RESTART_DELAY = 5.0
 SPAWN_RETRY_DELAY = 30.0
 NO_FIX_TIMEOUT = 3.5
+_last_timecheck = 0.0
+SETCLOCK = "/data/g8-persistent/g8-setclock"
+CLOCK_FLOOR = 1_700_000_000  # 2023-11: system clock below this is garbage
+CLOCK_TOL = 120  # seconds; GPS correction only when further off than this
 HEARTBEAT_PERIOD = 1.0
 
 SOURCE = log.GpsLocationData.SensorSource.qcomdiag
@@ -117,7 +121,22 @@ def _publish(pm, fix, sv):
     gps.vNED = [vn, ve, vd]
     # The modem's UTC timestamp is already leap-second corrected.
     now_ms = int(time.time() * 1000)
-    gps.unixTimestampMillis = fix["utc"] if fix["utc"] > 1_000_000_000_000 else now_ms
+    # G8GPS_CLKSYNC: QMI utc is verified unix-epoch ms (delta ~0 vs system clock, Dec 2026).
+    # Steer the system clock only when it is garbage (pre-floor) or clearly wrong (> CLOCK_TOL).
+    _utc = fix["utc"]
+    if _utc > 1_600_000_000_000:
+      _now = time.time()
+      _gps_s = _utc // 1000
+      if _now - _last_timecheck > 60:
+        _last_timecheck = _now
+        cloudlog.info(f"G8GPS_TIMECHECK utc={_utc} sys={int(_now)} delta_s={_gps_s - _now:.1f}")
+      if _now < CLOCK_FLOOR or abs(_gps_s - _now) > CLOCK_TOL:
+        try:
+          subprocess.run(["sudo", "-n", SETCLOCK, str(_gps_s)], timeout=5, check=True)
+          cloudlog.info(f"G8GPS_CLKSYNC applied: sys {int(_now)} -> gps {_gps_s}")
+        except (subprocess.SubprocessError, OSError) as e:
+          cloudlog.warning(f"G8GPS_CLKSYNC failed: {e}")
+    gps.unixTimestampMillis = _utc if _utc > 1_000_000_000_000 else now_ms
 
   pm.send("gpsLocation", msg)
 
