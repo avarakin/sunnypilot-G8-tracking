@@ -10,6 +10,8 @@ import time
 PS = "/sys/class/power_supply"
 TH = "/sys/class/thermal"
 GPU_BUSY = "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage"
+CLOCK_FLOOR = 1735689600  # 2025-01-01
+CLOCK_FILE = "/data/g8-persistent/last-good-time"
 PATH = "/data/g8-persistent/battery.csv"
 MAX_BYTES = 32 * 1024 * 1024
 HDR = "ts,batt_status,capacity,vbat_uv,ibat_ua,usb_online,usb_volt_uv,usb_cur_ua,pd_vmax_uv,pd_imax_ua,icl_ua,chg_name,cpu_c,gpu_c,batt_c,cpu_pct,gpu_pct\n"
@@ -66,6 +68,16 @@ def gpu_busy():
     return ""
 
 
+def save_clock(now):
+  # poor-man's RTC: persist wall time so an RTC-less boot can restore it
+  if now > CLOCK_FLOOR:
+    try:
+      with open(CLOCK_FILE, "w") as f:
+        f.write(str(int(now)))
+    except OSError:
+      pass
+
+
 
 def rotate():
     try:
@@ -78,6 +90,7 @@ def rotate():
 def main():
     new = not os.path.exists(PATH)
     prev_cpu = cpu_snapshot()
+    last_clock_save = 0.0
     rotate()
     with open(PATH, "a") as f:
         if new:
@@ -111,6 +124,9 @@ def main():
             f.write(f"{time.time():.0f},{chg},{cap},{vbat},{ibat},{uon},{uv},{uc},{pdv},{pdi},{icl},{name},{cpu_t},{gpu_t},{bat_t},{cpu_pct},{gpu_pct}\n")
             f.flush()
             rotate()
+            if time.monotonic() - last_clock_save >= 60:
+              last_clock_save = time.monotonic()
+              save_clock(time.time())
             time.sleep(1.0)
 
 
