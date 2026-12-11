@@ -1,0 +1,2 @@
+# install: echo 'comma ALL=(root) NOPASSWD: /data/g8-persistent/g8-setclock' | sudo tee /etc/sudoers.d/g8-setclock && sudo chmod 440 /etc/sudoers.d/g8-setclock
+comma ALL=(root) NOPASSWD: /data/g8-persistent/g8-setclock
