@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 from importlib.resources import as_file, files
 from openpilot.common.swaglog import cloudlog
-from openpilot.common.hardware import HARDWARE, PC
+from openpilot.common.hardware import G8, HARDWARE, PC
 from openpilot.system.ui.lib.multilang import FONT_FALLBACK_LANGUAGES, TRANSLATIONS_DIR, multilang
 from openpilot.common.realtime import Ratekeeper
 
@@ -35,6 +35,13 @@ ENABLE_VSYNC = os.getenv("ENABLE_VSYNC", "0") == "1"
 SHOW_FPS = os.getenv("SHOW_FPS") == "1"
 SHOW_TOUCHES = os.getenv("SHOW_TOUCHES") == "1"
 SCALE = float(os.getenv("SCALE", "1.0"))
+# lg_g8_port: G8 panel is 1440x3120 portrait; the comma backend renders a
+# landscape 3120x1440 canvas turned by the sde rotator. Design space
+# 2340x1080 (aspect 2.1667 == 3120/1440) + scale 4/3 fills it exactly
+# (FlowPilot G8 port numbers; COMMA_PORT.md §8).
+G8_DESIGN_WIDTH = 2340
+G8_DESIGN_HEIGHT = 1080
+G8_SCALE = 3120 / G8_DESIGN_WIDTH
 GRID_SIZE = int(os.getenv("GRID", "0"))
 PROFILE_RENDER = int(os.getenv("PROFILE_RENDER", "0"))
 PROFILE_STATS = int(os.getenv("PROFILE_STATS", "100"))  # Number of functions to show in profile output
@@ -201,7 +208,9 @@ class GuiApplication(GuiApplicationExt):
     self._width = width if width is not None else GuiApplication._default_width()
     self._height = height if height is not None else GuiApplication._default_height()
 
-    if PC and os.getenv("SCALE") is None:
+    if G8:
+      self._scale = G8_SCALE
+    elif PC and os.getenv("SCALE") is None:
       self._scale = self._calculate_auto_scale()
     else:
       self._scale = SCALE
@@ -329,7 +338,9 @@ class GuiApplication(GuiApplicationExt):
       self._patch_text_functions()
       self._patch_scissor_mode()
 
-      if not PC:
+      # lg_g8_port: the comma raylib backend skips PollInputEvents() in
+      # EndDrawing(), so the evdev mouse thread is the only touch source on G8.
+      if not PC or G8:
         self._mouse.start()
 
   @contextmanager
@@ -823,6 +834,8 @@ class GuiApplication(GuiApplicationExt):
 
   @staticmethod
   def _default_width() -> int:
+    if G8:
+      return G8_DESIGN_WIDTH
     return 2160 if GuiApplication.big_ui() else 536
 
   @staticmethod
