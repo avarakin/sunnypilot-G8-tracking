@@ -3,6 +3,7 @@ import numpy as np
 from dataclasses import dataclass
 
 import openpilot.common.transformations.orientation as orient
+from openpilot.common.hardware import G8
 
 ## -- hardcoded hardware params --
 @dataclass(frozen=True)
@@ -69,6 +70,13 @@ DEVICE_CAMERAS: dict[tuple[str, str], DeviceCameraConfig] = {
 }
 prods = itertools.product(('tici', 'tizi', 'mici'), (('ar0231', _ar_ox_config), ('ox03c10', _ar_ox_config), ('os04c10', _os_config)))
 DEVICE_CAMERAS.update({(d, c[0]): c[1] for d, c in prods})
+
+if G8:
+  # lg_g8_port: the G8 road camera is IMX363 2016x1136 (fx=1550.943); the
+  # ("pc", "unknown") entry above is the comma tici AR config (1928x1208,
+  # fx=2648) — a silently wrong FOV for this phone (COMMA_PORT.md §14).
+  DEVICE_CAMERAS[("pc", "unknown")] = DeviceCameraConfig(
+      CameraConfig(2016, 1136, 1550.943), _NoneCameraConfig(), _NoneCameraConfig())
 
 # device/mesh : x->forward, y-> right, z->down
 # view : x->right, y->down, z->forward
