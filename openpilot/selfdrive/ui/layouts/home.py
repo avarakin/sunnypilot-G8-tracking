@@ -10,6 +10,7 @@ from openpilot.system.ui.lib.application import gui_app, FontWeight, MousePos, T
 from openpilot.system.ui.lib.multilang import tr, trn
 from openpilot.system.ui.widgets.label import gui_label
 from openpilot.system.ui.widgets import Widget
+from openpilot.selfdrive.ui.onroad.battery_status import BatteryWidget  # G8_BATTERY_WIDGET
 
 HEADER_HEIGHT = 80
 HEAD_BUTTON_FONT_SIZE = 40
@@ -32,6 +33,7 @@ class HomeLayout(Widget):
 
     self.update_alert = UpdateAlert()
     self.offroad_alert = OffroadAlert()
+    self._battery = BatteryWidget(align="center", top_offset=8)  # G8_BATTERY_WIDGET (2026-12-16: raised 40->8 on user request)
 
     self._layout_widgets = {HomeLayoutState.UPDATE: self.update_alert, HomeLayoutState.ALERTS: self.offroad_alert}
 
@@ -92,6 +94,8 @@ class HomeLayout(Widget):
       self._render_update_view()
     elif self.current_state == HomeLayoutState.ALERTS:
       self._render_alerts_view()
+
+    self._battery.render(rect)  # G8_BATTERY_WIDGET
 
   def _update_state(self):
     self.header_rect = rl.Rectangle(

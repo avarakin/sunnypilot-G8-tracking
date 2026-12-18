@@ -1,6 +1,7 @@
 import raylib_nb as rl
 from dataclasses import dataclass
 from openpilot.common.constants import CV
+from openpilot.selfdrive.ui.onroad.battery_status import BatteryWidget  # G8_BATTERY_WIDGET
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr
@@ -63,6 +64,12 @@ class HudRenderer(Widget):
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
     self._font_medium: rl.Font = gui_app.font(FontWeight.MEDIUM)
 
+    # G8_BATTERY_WIDGET: the fork placed this beside the EXP button cluster
+    # (border 30 + button 192); this tree's HUD has no EXP button, so the
+    # pill sits at the plain top-right border margin instead.
+    # 2026-12-16: raised top_offset 30->8 to match the home pill (user request).
+    self._battery = BatteryWidget(right_offset=30, top_offset=8)
+
   def _update_state(self) -> None:
     """Update HUD state based on car state and controls state."""
     sm = ui_state.sm
@@ -103,6 +110,8 @@ class HudRenderer(Widget):
       self._draw_set_speed(rect)
 
     self._draw_current_speed(rect)
+
+    self._battery.render(rect)  # G8_BATTERY_WIDGET
 
   def _draw_set_speed(self, rect: rl.Rectangle) -> None:
     """Draw the MAX speed indicator box."""
