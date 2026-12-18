@@ -9,10 +9,15 @@ import subprocess
 from panda import Panda, PandaDFU, PandaProtocolMismatch, McuType, FW_PATH
 from openpilot.common.basedir import BASEDIR
 from openpilot.common.params import Params
-from openpilot.common.hardware import HARDWARE
+from openpilot.common.hardware import G8, HARDWARE
 from openpilot.common.swaglog import cloudlog
 
 from openpilot.sunnypilot.selfdrive.pandad.rivian_long_flasher import flash_rivian_long
+
+# lg_g8_port (§33): the tree's C++ pandad is SPI-only (upstream dropped USB
+# support); the G8's car panda is external USB. The out-of-tree libusb-capable
+# build (g8-work/pandad-port, COMMA_PORT.md §33) is used when present.
+G8_PANDAD_BIN = "/userdata/g8-work/pandad-port/out/pandad"
 
 
 def get_expected_signature() -> bytes:
@@ -61,6 +66,10 @@ def flash_panda(panda_serial: str):
 
 
 def check_panda_support(panda_serials: list[str]) -> list[str]:
+  if G8 and len(panda_serials) == 1:
+    # lg_g8_port (§30): no internal panda on G8 — accept the sole external
+    # USB panda (the checks below only accept internal/SPI pandas).
+    return panda_serials
   spi_serials = set(Panda.spi_list())
   for serial in panda_serials:
     if serial in spi_serials:
@@ -129,7 +138,11 @@ def main() -> None:
 
         # run real pandad
         os.environ['MANAGER_DAEMON'] = 'pandad'
-        process = subprocess.Popen(["./pandad"], cwd=os.path.join(BASEDIR, "openpilot/selfdrive/pandad"))
+        if G8:
+          pandad_bin = G8_PANDAD_BIN if os.path.exists(G8_PANDAD_BIN) else "./pandad"
+          process = subprocess.Popen([pandad_bin, panda_serials[0]], cwd=os.path.join(BASEDIR, "openpilot/selfdrive/pandad"))
+        else:
+          process = subprocess.Popen(["./pandad"], cwd=os.path.join(BASEDIR, "openpilot/selfdrive/pandad"))
         process.wait()
     # TODO: wrap all panda exceptions in a base panda exception
     except usb1.USBError:
@@ -139,6 +152,13 @@ def main() -> None:
       cloudlog.exception("pandad.protocol_mismatch")
     except Exception:
       cloudlog.exception("pandad.uncaught_exception")
+
+    # lg_g8_port (§30): upstream's no-panda retry loop has no delay — with no
+    # panda attached it hot-spins (~86% of a core) and floods cloudlog with
+    # flash_and_connect events (~18% on logmessaged). AGNOS gated its sleep on
+    # the G8 hardware class; gated on G8 detection here.
+    if G8:
+      time.sleep(1)
 
 
 if __name__ == "__main__":
