@@ -41,17 +41,13 @@ class HardwareG8(HardwareBase):
     for key in ("DoReboot", "DoShutdown", "DoUninstall"):
       params.remove(key)
     # Return to the DM boot menu instead of powering off (user decision
-    # 2026-12-19, COMMA_PORT.md §57): the UI's Power Off button lands back on
-    # the g8-chooser menu (Ubuntu Touch / sunnypilot / Shutdown / Reboot);
-    # real power-off is one tap away there. Auto-shutdown paths stay gated
-    # off by DisablePowerDown=1, so in practice only this button reaches here.
-    # Detached via systemd-run (own transient unit) so the helper survives
-    # this unit's cgroup teardown; it waits for g8-sunny to stop, then
-    # starts g8-chooser.
-    subprocess.Popen(
-        ["systemd-run", "--unit=g8-return-to-dm.service", "--collect", "--quiet",
-         "/userdata/g8-work/runtime/g8-return-to-dm.sh"],
-        start_new_session=True)
+    # 2026-12-19, COMMA_PORT.md §57/§58): the UI's Power Off button lands back
+    # on the g8-chooser menu; real power-off is one tap away there. The stack
+    # runs as comma, so no helper is spawned (a spawned child would die with
+    # this unit's cgroup teardown): write a flag file that g8-return-to-dm.path
+    # (root, always watching) picks up — the return-to-dm service then waits
+    # for this stack to stop and starts g8-chooser. Race-free by construction.
+    Path("/userdata/g8-work/return-to-dm.flag").write_text("1")
 
   def get_serial(self) -> str:
     return self.get_cmdline().get("androidboot.serialno", "LGG8")
